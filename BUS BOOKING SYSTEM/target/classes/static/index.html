@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bus Booking System - Login</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-body">
+
+    <div class="login-card">
+        <h2>Bus Booking System</h2>
+        
+        <div class="tab-container">
+            <div id="userTab" class="tab active" onclick="switchTab('user')">User Login</div>
+            <div id="adminTab" class="tab" onclick="switchTab('admin')">Admin Login</div>
+        </div>
+
+        <!-- User Form -->
+        <div id="userForm">
+            <div id="loginFields">
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="text" id="userPhone" placeholder="Enter 10-digit phone" autocomplete="off" maxlength="10" pattern="\d{10}">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="userPass" placeholder="Enter password" autocomplete="new-password">
+                </div>
+                <button class="btn-primary" onclick="handleLogin('user')">Login</button>
+                <p style="margin-top: 1rem; font-size: 0.9rem;">New user? <a href="#" onclick="toggleRegister(true)">Register here</a></p>
+            </div>
+
+            <div id="registerFields" style="display: none;">
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="regName" placeholder="Enter your name" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="text" id="regPhone" placeholder="Enter 10-digit phone" autocomplete="off" maxlength="10" pattern="\d{10}">
+                </div>
+                <div class="form-group">
+                    <label>Gender</label>
+                    <select id="regGender">
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="regPass" placeholder="Create password" autocomplete="new-password">
+                </div>
+                <button class="btn-primary" onclick="handleRegister()">Register</button>
+                <p style="margin-top: 1rem; font-size: 0.9rem;">Already have an account? <a href="#" onclick="toggleRegister(false)">Login here</a></p>
+            </div>
+        </div>
+
+        <!-- Admin Form -->
+        <div id="adminForm" style="display: none;">
+            <div class="form-group">
+                <label>Admin ID</label>
+                <input type="text" id="adminId" placeholder="Admin ID" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="adminPass" placeholder="Password" autocomplete="new-password">
+            </div>
+            <button class="btn-primary" onclick="handleLogin('admin')">Login as Admin</button>
+            <p style="margin-top: 1rem; font-size: 0.8rem; color: #64748b;">Default: admin / admin123</p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        function switchTab(role) {
+            document.getElementById('userTab').classList.toggle('active', role === 'user');
+            document.getElementById('adminTab').classList.toggle('active', role === 'admin');
+            document.getElementById('userForm').style.display = role === 'user' ? 'block' : 'none';
+            document.getElementById('adminForm').style.display = role === 'admin' ? 'block' : 'none';
+            if (role === 'admin') toggleRegister(false); // Reset to login if switching to admin
+        }
+
+        function toggleRegister(show) {
+            document.getElementById('loginFields').style.display = show ? 'none' : 'block';
+            document.getElementById('registerFields').style.display = show ? 'block' : 'none';
+            // Hide tabs during registration so Admin is not visible
+            document.querySelector('.tab-container').style.display = show ? 'none' : 'flex';
+        }
+    </script>
+</body>
+</html>

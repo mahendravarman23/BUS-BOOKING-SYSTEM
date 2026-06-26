@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Buses - BusBook</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo"><h2>BusBook</h2></div>
+        <ul class="nav-links">
+            <li><a href="buses.html">Home</a></li>
+            <li><a href="buses.html">Buses</a></li>
+            <li id="userDisplay"></li>
+            <li><a href="#" onclick="logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <div style="background: white; padding: 2rem; border-radius: 1rem; box-shadow: var(--shadow); margin-bottom: 2rem;">
+            <h3>Search Your Journey</h3>
+            <div style="display: flex; gap: 1rem; margin-top: 1rem;">
+                <div class="form-group" style="flex: 1;">
+                    <label>From</label>
+                    <input type="text" id="fromCity" placeholder="Source City">
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label>To</label>
+                    <input type="text" id="toCity" placeholder="Destination City">
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label>Date</label>
+                    <input type="date" id="journeyDate">
+                </div>
+                <div style="display: flex; align-items: flex-end; margin-bottom: 1rem;">
+                    <button class="btn-primary" onclick="searchBuses()" style="width: auto; padding: 0.75rem 2rem;background-color: red;">Search</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="busList">
+            <!-- Bus cards will be injected here -->
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        // Check login
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) window.location.href = 'index.html';
+        document.getElementById('userDisplay').innerText = `Hi, ${user.name}`;
+
+        // Initial load
+        window.onload = () => {
+            loadAllBuses();
+        };
+
+        async function loadAllBuses() {
+            const res = await fetch('/api/buses');
+            const buses = await res.json();
+            displayBuses(buses);
+        }
+
+        async function searchBuses() {
+            const from = document.getElementById('fromCity').value;
+            const to = document.getElementById('toCity').value;
+            const res = await fetch(`/api/buses/search?from=${from}&to=${to}`);
+            const buses = await res.json();
+            displayBuses(buses);
+        }
+
+        function displayBuses(buses) {
+            const list = document.getElementById('busList');
+            list.innerHTML = buses.length ? '' : '<p>No buses found.</p>';
+            buses.forEach(bus => {
+                list.innerHTML += `
+                    <div class="bus-card">
+                        <div class="bus-info">
+                            <h3>${bus.busName} (${bus.busNumber})</h3>
+                            <div class="bus-details">
+                                <span>${bus.fromCity} → ${bus.toCity}</span>
+                                <span>Departure: ${bus.departureTime}</span>
+                                <span>Arrival: ${bus.arrivalTime}</span>
+                                <span>Price: ₹${bus.price}</span>
+                            </div>
+                        </div>
+                        <button class="btn-primary" onclick="goToSeats(${bus.id})" style="width: auto; padding: 0.75rem 2rem;">Book Seat</button>
+                    </div>
+                `;
+            });
+        }
+
+        function goToSeats(id) {
+            localStorage.setItem('selectedBusId', id);
+            window.location.href = 'seats.html';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - BusBook</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo"><h2>BusBook Admin</h2></div>
+        <ul class="nav-links">
+            <li><a href="#">Admin</a></li>
+            <li><a href="#" onclick="logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h3>Admin Panel</h3>
+        <div class="admin-tabs">
+            <button class="admin-tab active" onclick="showTab('addBus')">Add Bus</button>
+            <button class="admin-tab" onclick="showTab('viewBuses')">View Buses</button>
+            <button class="admin-tab" onclick="showTab('viewUsers')">View Users</button>
+            <button class="admin-tab" onclick="showTab('viewBookings')">View Bookings</button>
+        </div>
+
+        <!-- Add Bus Section -->
+        <div id="addBusSection" class="seat-layout-card">
+            <h4>Add New Bus</h4>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
+                <div class="form-group">
+                    <label>Bus Name</label>
+                    <input type="text" id="newBusName" placeholder="e.g. Volvo Multi-Axle">
+                </div>
+                <div class="form-group">
+                    <label>Bus Number</label>
+                    <input type="text" id="newBusNumber" placeholder="e.g. KA-01-AB-1234">
+                </div>
+                <div class="form-group">
+                    <label>From</label>
+                    <input type="text" id="newBusFrom" placeholder="Source City">
+                </div>
+                <div class="form-group">
+                    <label>To</label>
+                    <input type="text" id="newBusTo" placeholder="Destination City">
+                </div>
+                <div class="form-group">
+                    <label>Departure Time</label>
+                    <input type="time" id="newBusDep">
+                </div>
+                <div class="form-group">
+                    <label>Arrival Time</label>
+                    <input type="time" id="newBusArr">
+                </div>
+                <div class="form-group">
+                    <label>Price (₹)</label>
+                    <input type="number" id="newBusPrice" placeholder="Ticket Price">
+                </div>
+                <div class="form-group">
+                    <label>Total Seats</label>
+                    <input type="number" id="newBusSeats" value="40">
+                </div>
+            </div>
+            <button class="btn-primary" onclick="addNewBus()" style="width: auto; padding: 0.75rem 2.5rem; margin-top: 1rem;">Add Bus</button>
+            <p id="addBusMsg" style="color: green; margin-top: 1rem; display: none;">Bus added successfully!</p>
+        </div>
+
+        <!-- View Section -->
+        <div id="viewSection" style="display: none;">
+            <table class="data-table">
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        const admin = JSON.parse(localStorage.getItem('user'));
+        if (!admin || admin.role !== 'ADMIN') window.location.href = 'index.html';
+
+        function showTab(type) {
+            document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+
+            if (type === 'addBus') {
+                document.getElementById('addBusSection').style.display = 'block';
+                document.getElementById('viewSection').style.display = 'none';
+            } else {
+                document.getElementById('addBusSection').style.display = 'none';
+                document.getElementById('viewSection').style.display = 'block';
+                loadData(type);
+            }
+        }
+
+        async function loadData(type) {
+            const head = document.getElementById('tableHead');
+            const body = document.getElementById('tableBody');
+            body.innerHTML = 'Loading...';
+
+            let url = '';
+            if (type === 'viewBuses') url = '/api/buses';
+            else if (type === 'viewUsers') url = '/api/auth/users';
+            else if (type === 'viewBookings') url = '/api/bookings/bus/1'; // Simple demo: shows bookings for first bus
+            
+            const res = await fetch(url);
+            const data = await res.json();
+
+            if (type === 'viewBuses') {
+                head.innerHTML = '<tr><th>Name</th><th>Route</th><th>Seats</th><th>Price</th></tr>';
+                body.innerHTML = data.map(b => `<tr><td>${b.busName}</td><td>${b.fromCity} - ${b.toCity}</td><td>${b.totalSeats}</td><td>₹${b.price}</td></tr>`).join('');
+            } else if (type === 'viewUsers') {
+                head.innerHTML = '<tr><th>Name</th><th>Phone</th><th>Gender</th><th>Role</th></tr>';
+                body.innerHTML = data.map(u => `<tr><td>${u.name || 'N/A'}</td><td>${u.phone}</td><td>${u.gender || 'N/A'}</td><td>${u.role}</td></tr>`).join('');
+            } else {
+                head.innerHTML = '<tr><th>Seat</th><th>Passenger</th><th>Gender</th><th>Date</th></tr>';
+                body.innerHTML = data.map(b => `<tr><td>${b.seatNumber}</td><td>${b.passengerName}</td><td>${b.passengerGender}</td><td>${b.bookingDate}</td></tr>`).join('');
+            }
+        }
+
+        async function addNewBus() {
+            const bus = {
+                busName: document.getElementById('newBusName').value,
+                busNumber: document.getElementById('newBusNumber').value,
+                fromCity: document.getElementById('newBusFrom').value,
+                toCity: document.getElementById('newBusTo').value,
+                departureTime: document.getElementById('newBusDep').value,
+                arrivalTime: document.getElementById('newBusArr').value,
+                price: document.getElementById('newBusPrice').value,
+                totalSeats: document.getElementById('newBusSeats').value
+            };
+
+            await fetch('/api/buses', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(bus)
+            });
+
+            document.getElementById('addBusMsg').style.display = 'block';
+            setTimeout(() => document.getElementById('addBusMsg').style.display = 'none', 3000);
+        }
+    </script>
+</body>
+</html>

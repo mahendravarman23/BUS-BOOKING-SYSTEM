@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Seats - BusBook</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo"><h2>BusBook</h2></div>
+        <ul class="nav-links">
+            <li><a href="buses.html">Home</a></li>
+            <li><a href="buses.html">Buses</a></li>
+            <li id="userDisplay"></li>
+            <li><a href="#" onclick="logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <div id="busHeader" style="margin-bottom: 2rem;">
+            <!-- Bus info will be injected here -->
+        </div>
+
+        <div class="selection-grid">
+            <div class="seat-layout-card">
+                <div class="driver-label">Driver</div>
+                <div class="bus-interior">
+                    <div id="leftColumn" class="seat-column"></div>
+                    <div id="rightColumn" class="seat-column"></div>
+                </div>
+                
+                <div class="legend">
+                    <div class="legend-item"><div class="legend-box" style="background: var(--available);"></div> Available</div>
+                    <div class="legend-item"><div class="legend-box" style="background: var(--male);"></div> Male Booked</div>
+                    <div class="legend-item"><div class="legend-box" style="background: var(--female);"></div> Female Booked</div>
+                    <div class="legend-item"><div class="legend-box" style="background: var(--selected);"></div> Selected</div>
+                </div>
+            </div>
+
+            <div class="summary-card">
+                <h3>Booking Summary</h3>
+                <div class="summary-item">
+                    <span>Selected Seats</span>
+                    <span id="selectedSeatsList">None</span>
+                </div>
+                <div class="summary-item">
+                    <span>Price per Seat</span>
+                    <span id="pricePerSeat">₹0</span>
+                </div>
+                <div class="summary-item summary-total">
+                    <span>Total Amount</span>
+                    <span id="totalAmount">₹0</span>
+                </div>
+                <button class="btn-primary" onclick="confirmBooking()" style="margin-top: 1.5rem;">Confirm Booking</button>
+                <div id="bookingSuccess" class="alert-success">Booking Successful! Seats: <span id="bookedSeatsText"></span></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        const busId = localStorage.getItem('selectedBusId');
+        let selectedSeats = [];
+        let bookedSeatsData = [];
+        let busPrice = 0;
+
+        window.onload = async () => {
+            if (!user || !busId) window.location.href = 'index.html';
+            document.getElementById('userDisplay').innerText = `Hi, ${user.name}`;
+            
+            // Load Bus Info
+            const busRes = await fetch('/api/buses');
+            const buses = await busRes.json();
+            const bus = buses.find(b => b.id == busId);
+            busPrice = bus.price;
+            document.getElementById('busHeader').innerHTML = `
+                <h2>${bus.busName} (${bus.busNumber})</h2>
+                <p style="color: var(--text-muted)">${bus.fromCity} → ${bus.toCity} | ${bus.departureTime} - ${bus.arrivalTime}</p>
+            `;
+            document.getElementById('pricePerSeat').innerText = `₹${busPrice}`;
+
+            // Load Bookings
+            const bookRes = await fetch(`/api/bookings/bus/${busId}`);
+            bookedSeatsData = await bookRes.json();
+
+            generateSeats(bus.totalSeats);
+        };
+
+        function generateSeats(total) {
+            const left = document.getElementById('leftColumn');
+            const right = document.getElementById('rightColumn');
+            
+            for (let i = 1; i <= total; i++) {
+                const seat = document.createElement('div');
+                seat.className = 'seat';
+                seat.innerText = i;
+                seat.id = `seat-${i}`;
+
+                // Check if booked
+                const booking = bookedSeatsData.find(b => b.seatNumber === i);
+                if (booking) {
+                    seat.classList.add(booking.passengerGender === 'Male' ? 'booked-male' : 'booked-female');
+                } else {
+                    seat.onclick = () => toggleSeat(i);
+                }
+
+                if (i % 4 === 1 || i % 4 === 2) left.appendChild(seat);
+                else right.appendChild(seat);
+            }
+        }
+
+        function toggleSeat(num) {
+            const seat = document.getElementById(`seat-${num}`);
+            
+            if (selectedSeats.includes(num)) {
+                selectedSeats = selectedSeats.filter(s => s !== num);
+                seat.classList.remove('selected');
+            } else {
+                // GENDER SAFETY RULE
+                if (isRuleViolated(num)) {
+                    alert(`Gender Safety Rule: A ${user.gender} cannot sit next to a ${user.gender === 'Male' ? 'Female' : 'Male'}!`);
+                    return;
+                }
+                selectedSeats.push(num);
+                seat.classList.add('selected');
+            }
+            updateSummary();
+        }
+
+        function isRuleViolated(num) {
+            // Adjacent logic for 2+2 layout
+            // Seats are 1,2 | 3,4
+            // Adjacent pairs: (1,2), (3,4)
+            let adjacent;
+            if (num % 2 === 1) adjacent = num + 1; // 1 -> 2, 3 -> 4
+            else adjacent = num - 1; // 2 -> 1, 4 -> 3
+
+            const adjBooking = bookedSeatsData.find(b => b.seatNumber === adjacent);
+            if (adjBooking && adjBooking.passengerGender !== user.gender) {
+                return true;
+            }
+            return false;
+        }
+
+        function updateSummary() {
+            document.getElementById('selectedSeatsList').innerText = selectedSeats.length ? selectedSeats.join(', ') : 'None';
+            document.getElementById('totalAmount').innerText = `₹${selectedSeats.length * busPrice}`;
+        }
+
+        async function confirmBooking() {
+            if (selectedSeats.length === 0) return alert('Select at least one seat');
+
+            for (const seatNum of selectedSeats) {
+                await fetch('/api/bookings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        busId: busId,
+                        userId: user.id,
+                        seatNumber: seatNum,
+                        passengerName: user.name,
+                        passengerGender: user.gender,
+                        bookingDate: new Date().toISOString().split('T')[0]
+                    })
+                });
+            }
+
+            document.getElementById('bookedSeatsText').innerText = selectedSeats.join(', ');
+            document.getElementById('bookingSuccess').style.display = 'block';
+            
+            // Refresh layout
+            setTimeout(() => window.location.reload(), 2000);
+        }
+    </script>
+</body>
+</html>
